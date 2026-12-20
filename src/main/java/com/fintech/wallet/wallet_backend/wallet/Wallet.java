@@ -32,6 +32,9 @@ import lombok.Setter;
 @Table(name = "wallets")
 public class Wallet extends BaseEntity {
 
+    /** Single source of truth for the currency of newly created wallets. */
+    public static final String DEFAULT_CURRENCY = "USD";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,7 +52,7 @@ public class Wallet extends BaseEntity {
 
     @Builder.Default
     @Column(nullable = false, length = 3)
-    private String currency = "SDG";
+    private String currency = DEFAULT_CURRENCY;
 
     @Builder.Default
     @Enumerated(EnumType.STRING)

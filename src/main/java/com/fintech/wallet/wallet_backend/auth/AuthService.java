@@ -32,16 +32,18 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmail(email)) {
             throw new BusinessException("Email is already registered", HttpStatus.CONFLICT);
         }
-        if (userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
+        if (userRepository.existsByPhoneNumber(request.getPhoneNumber().trim())) {
             throw new BusinessException("Phone number is already registered", HttpStatus.CONFLICT);
         }
 
         User user = User.builder()
                 .fullName(request.getFullName().trim())
-                .email(request.getEmail().trim().toLowerCase())
+                .email(email)
                 .phoneNumber(request.getPhoneNumber().trim())
                 .passwordHash(passwordEncoder.encode(request.getPassword().trim()))
                 .active(true)
@@ -53,7 +55,7 @@ public class AuthService {
                 .user(savedUser)
                 .accountNumber(generateUniqueAccountNumber())
                 .balance(BigDecimal.ZERO)
-                .currency("USD")
+                .currency(Wallet.DEFAULT_CURRENCY)
                 .status(WalletStatus.ACTIVE)
                 .build();
 
@@ -71,12 +73,15 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String identifier = normalizeIdentifier(request.getIdentifier());
+
+        // Password is trimmed the same way it was trimmed (then hashed) at registration.
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getIdentifier().trim(),
-                        request.getPassword()));
+                        identifier,
+                        request.getPassword().trim()));
 
-        User user = userRepository.findByEmailOrPhoneNumber(request.getIdentifier())
+        User user = userRepository.findByEmailOrPhoneNumber(identifier)
                 .orElseThrow(() -> new BusinessException("Invalid credentials", HttpStatus.UNAUTHORIZED));
 
         Wallet wallet = walletRepository.findByUserId(user.getId())
@@ -90,6 +95,15 @@ public class AuthService {
                 .accountNumber(wallet.getAccountNumber())
                 .build();
 
+    }
+
+    /**
+     * Emails are stored lower-cased, so an email identifier is lower-cased too;
+     * phone numbers are only trimmed.
+     */
+    private String normalizeIdentifier(String identifier) {
+        String trimmed = identifier.trim();
+        return trimmed.contains("@") ? trimmed.toLowerCase() : trimmed;
     }
 
     private String generateUniqueAccountNumber() {

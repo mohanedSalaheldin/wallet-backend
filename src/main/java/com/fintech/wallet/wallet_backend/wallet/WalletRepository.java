@@ -16,6 +16,9 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     boolean existsByAccountNumber(String accountNumber);
 
+    @Query("SELECT w.accountNumber FROM Wallet w WHERE w.user.id = :userId")
+    Optional<String> findAccountNumberByUserId(@Param("userId") Long userId);
+
     @Query("SELECT w FROM Wallet w JOIN FETCH w.user u WHERE u.phoneNumber = :phoneNumber")
     Optional<Wallet> findByUserPhoneNumber(@Param("phoneNumber") String phoneNumber);
 
