@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -81,19 +82,16 @@ public class WalletService {
         validateIdempotencyKey(idempotencyKey);
 
         BigDecimal amount = normalizeAmount(request.getAmount());
-        String requestHash = hashRequest(TransactionType.P2P_TRANSFER, senderUserId, amount,
-                request.getTargetAccountNumber().trim());
+        String receiverAccountNumber = request.getTargetAccountNumber().trim().toUpperCase(Locale.ROOT);
+        String requestHash = hashRequest(TransactionType.P2P_TRANSFER, senderUserId, amount, receiverAccountNumber);
 
         Transaction existing = transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
         if (existing != null) {
             return replayIdempotentResult(existing, requestHash);
         }
 
-        // Resolve account numbers only (no entities loaded), so the locked reads below
-        // return fresh balances instead of stale instances from the persistence context.
         String senderAccountNumber = walletRepository.findAccountNumberByUserId(senderUserId)
                 .orElseThrow(() -> new BusinessException("Sender wallet not found", HttpStatus.NOT_FOUND));
-        String receiverAccountNumber = request.getTargetAccountNumber().trim();
 
         if (!walletRepository.existsByAccountNumber(receiverAccountNumber)) {
             throw new BusinessException("Recipient wallet not found", HttpStatus.NOT_FOUND);
@@ -103,7 +101,6 @@ public class WalletService {
             throw new BusinessException("Cannot transfer to the same wallet", HttpStatus.BAD_REQUEST);
         }
 
-        // Lock in deterministic order to prevent deadlocks
         String firstAcc = senderAccountNumber.compareTo(receiverAccountNumber) <= 0
                 ? senderAccountNumber
                 : receiverAccountNumber;
@@ -115,6 +112,12 @@ public class WalletService {
                 .orElseThrow(() -> new BusinessException("Wallet not found", HttpStatus.NOT_FOUND));
         Wallet secondLocked = walletRepository.findByAccountNumberForUpdate(secondAcc)
                 .orElseThrow(() -> new BusinessException("Wallet not found", HttpStatus.NOT_FOUND));
+
+        // The database collation may match account numbers that differ as Java strings,
+        // so make sure these really are two different wallets.
+        if (firstLocked.getId().equals(secondLocked.getId())) {
+            throw new BusinessException("Cannot transfer to the same wallet", HttpStatus.BAD_REQUEST);
+        }
 
         Wallet lockedSender = firstLocked.getAccountNumber().equals(senderAccountNumber)
                 ? firstLocked
@@ -177,7 +180,7 @@ public class WalletService {
         Wallet wallet = walletRepository.findByUserId(userId)
                 .orElseThrow(() -> new BusinessException("Wallet not found", HttpStatus.NOT_FOUND));
 
-        return ledgerEntryRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId())
+        return ledgerEntryRepository.findByWalletIdOrderByIdDesc(wallet.getId())
                 .stream()
                 .map(entry -> LedgerEntryResponse.builder()
                         .id(entry.getId())
@@ -198,10 +201,6 @@ public class WalletService {
         }
     }
 
-    /**
-     * Returns the stored result of a replayed request, or rejects the request when the
-     * same Idempotency-Key is reused with a different payload (or by a different user).
-     */
     private TransactionResponse replayIdempotentResult(Transaction existing, String requestHash) {
         if (!requestHash.equals(existing.getRequestHash())) {
             throw new BusinessException("Idempotency key reused with different request payload",

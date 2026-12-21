@@ -41,10 +41,6 @@ public class Transaction extends BaseEntity {
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 100)
     private String idempotencyKey;
 
-    /**
-     * SHA-256 of the original request (type, user, amount, target) used to detect
-     * an Idempotency-Key being reused with a different payload.
-     */
     @Column(name = "request_hash", nullable = false, updatable = false, length = 64)
     private String requestHash;
 

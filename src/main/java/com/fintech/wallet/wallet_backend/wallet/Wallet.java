@@ -32,7 +32,7 @@ import lombok.Setter;
 @Table(name = "wallets")
 public class Wallet extends BaseEntity {
 
-    /** Single source of truth for the currency of newly created wallets. */
+    
     public static final String DEFAULT_CURRENCY = "USD";
 
     @Id
