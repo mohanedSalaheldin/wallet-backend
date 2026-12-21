@@ -220,6 +220,35 @@ class WalletApiTests {
         assertBalance(sender, "50");
     }
 
+    // ---------- Recipient lookup ----------
+
+    @Test
+    void recipientLookupReturnsOnlyNameAndAccountNumber() throws Exception {
+        Account sender = register();
+        Account receiver = register();
+
+        getAs(sender, "/api/v1/wallets/recipients/" + receiver.number().toLowerCase())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Test User"))
+                .andExpect(jsonPath("$.data.accountNumber").value(receiver.number()))
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void recipientLookupRejectsUnusableAccounts() throws Exception {
+        Account sender = register();
+        Account frozen = register();
+        Wallet wallet = walletRepository.findByAccountNumber(frozen.number()).orElseThrow();
+        wallet.setStatus(WalletStatus.FROZEN);
+        walletRepository.save(wallet);
+        String url = "/api/v1/wallets/recipients/";
+
+        getAs(sender, url + "WAL-0000000000").andExpect(status().isNotFound());
+        getAs(sender, url + sender.number()).andExpect(status().isBadRequest());
+        getAs(sender, url + frozen.number()).andExpect(status().isConflict());
+        mvc.perform(get(url + frozen.number())).andExpect(status().isUnauthorized());
+    }
+
     // ---------- Idempotency ----------
 
     @Test

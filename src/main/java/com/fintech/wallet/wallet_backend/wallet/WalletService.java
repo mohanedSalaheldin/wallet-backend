@@ -82,7 +82,7 @@ public class WalletService {
         validateIdempotencyKey(idempotencyKey);
 
         BigDecimal amount = normalizeAmount(request.getAmount());
-        String receiverAccountNumber = request.getTargetAccountNumber().trim().toUpperCase(Locale.ROOT);
+        String receiverAccountNumber = normalizeAccountNumber(request.getTargetAccountNumber());
         String requestHash = hashRequest(TransactionType.P2P_TRANSFER, senderUserId, amount, receiverAccountNumber);
 
         Transaction existing = transactionRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
@@ -175,6 +175,25 @@ public class WalletService {
         return toTransactionResponse(tx);
     }
 
+    /**
+     * Lets the sender confirm who owns an account before transferring to it.
+     */
+    @Transactional(readOnly = true)
+    public RecipientResponse getRecipient(Long senderUserId, String accountNumber) {
+        Wallet wallet = walletRepository.findByAccountNumber(normalizeAccountNumber(accountNumber))
+                .orElseThrow(() -> new BusinessException("Recipient wallet not found", HttpStatus.NOT_FOUND));
+
+        if (wallet.getUser().getId().equals(senderUserId)) {
+            throw new BusinessException("Cannot transfer to the same wallet", HttpStatus.BAD_REQUEST);
+        }
+        ensureWalletActive(wallet);
+
+        return RecipientResponse.builder()
+                .accountNumber(wallet.getAccountNumber())
+                .fullName(wallet.getUser().getFullName())
+                .build();
+    }
+
     @Transactional(readOnly = true)
     public List<LedgerEntryResponse> getMyLedger(Long userId) {
         Wallet wallet = walletRepository.findByUserId(userId)
@@ -221,6 +240,10 @@ public class WalletService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 algorithm is not available", e);
         }
+    }
+
+    private String normalizeAccountNumber(String accountNumber) {
+        return accountNumber.trim().toUpperCase(Locale.ROOT);
     }
 
     private BigDecimal normalizeAmount(BigDecimal amount) {

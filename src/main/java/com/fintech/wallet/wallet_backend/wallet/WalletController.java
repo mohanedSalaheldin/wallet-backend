@@ -41,6 +41,14 @@ public class WalletController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Transfer completed", res));
     }
 
+    @GetMapping("/recipients/{accountNumber}")
+    public ResponseEntity<ApiResponse<RecipientResponse>> getRecipient(
+            @AuthenticationPrincipal User user,
+            @PathVariable String accountNumber) {
+        return ResponseEntity.ok(
+                ApiResponse.ok("Recipient retrieved", walletService.getRecipient(user.getId(), accountNumber)));
+    }
+
     @GetMapping("/me/ledger")
     public ResponseEntity<ApiResponse<List<LedgerEntryResponse>>> getMyLedger(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(ApiResponse.ok("Ledger retrieved", walletService.getMyLedger(user.getId())));
