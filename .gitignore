@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local test accounts ###
+dev-accounts.local.txt
+
+### Local secrets ###
+.env

@@ -10,6 +10,11 @@ import org.hibernate.engine.jdbc.dialect.spi.DialectResolutionInfo;
  */
 public class XamppMariaDbDialect extends MariaDBDialect {
 
+    /** Used when the database cannot be reached at startup. */
+    public XamppMariaDbDialect() {
+        super();
+    }
+
     public XamppMariaDbDialect(DialectResolutionInfo info) {
         super(info);
     }

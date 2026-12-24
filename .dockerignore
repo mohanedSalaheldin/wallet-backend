@@ -1,0 +1,8 @@
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+.env
+dev-accounts.local.txt
+HELP.md
