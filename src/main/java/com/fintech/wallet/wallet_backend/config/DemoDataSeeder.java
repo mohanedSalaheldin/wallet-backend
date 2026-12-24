@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.fintech.wallet.wallet_backend.auth.AuthResponse;
 import com.fintech.wallet.wallet_backend.auth.AuthService;
@@ -50,7 +51,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         }
     }
 
-    /** @return true when demo data was added. */
+    /** All or nothing: a failure part-way must not leave users that block a retry. */
+    @Transactional
     public boolean seedIfEmpty() {
         if (userRepository.count() > 0) {
             log.info("Demo data skipped: the database already has users");
